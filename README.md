@@ -41,6 +41,23 @@ Un gancho de Stop toma el último mensaje del usuario que empieza con `## Tarea`
 - No actúa si el último mensaje de Claude empieza con `PREGUNTA:` o si la Verificación dice «ninguna».
 - El contador va por sesión, en la carpeta de datos del plugin (`CLAUDE_PLUGIN_DATA`).
 
+## Qué ejecuta y qué datos toca
+
+Todo corre en tu máquina. Parche no tiene servidor propio y no envía datos a ningún servicio fuera de Claude.
+
+| Gancho | Cuándo corre | Qué hace |
+|---|---|---|
+| `scripts/inicio.py` (SessionStart) | Al abrir, limpiar o compactar una sesión | Inyecta la regla de `hooks/regla.md`. No lee ni envía nada más. |
+| `scripts/refinar.py` (UserPromptExpansion) | Solo al escribir `/parche:refinar` | Lee la memoria del repo, los comandos que declara el repo (`package.json`, `Makefile`, etc.) y los últimos 6 mensajes del transcript de la sesión. Se los pasa a Claude con `claude -p`, con tu misma cuenta, sin herramientas y en una carpeta vacía, y copia el prompt que devuelve al portapapeles. |
+| `scripts/verificar.py` (Stop) | Cada vez que Claude va a terminar | Solo actúa si tu último mensaje que empieza con `## Tarea` tiene una línea `Verificación:`. Corre ese comando con `bash -c` en la carpeta de la sesión: es un comando que tú escribiste o aceptaste al pegar el prompt. |
+
+Lo que guarda:
+
+- Las notas de memoria de cada repo, en `~/.claude/memoria-repos/`. Las escribe Claude cuando decides algo sobre un repo; cada una lleva el id de la sesión que la guardó y la fecha. Son archivos de texto que puedes leer y borrar. No guarda conversaciones ni arma perfiles.
+- El contador de intentos de la verificación, por sesión, en `~/.claude/plugins/data/parche-parche/verificacion/`.
+
+Uso de modelo: `/parche:refinar` gasta de tu propio cupo de Claude (Fable, u Opus si Fable no responde). La memoria y la verificación no llaman a ningún modelo.
+
 ## Instalar
 
 Requisitos: Claude Code actualizado (se probó en 2.1.332), macOS o Linux con `bash`, `git` y `python3`, y acceso a Fable u Opus para `/parche:refinar`.
@@ -65,15 +82,17 @@ Las sesiones que ya estaban abiertas no lo cargan; aplica a las nuevas. Para act
 
 | Ruta | Qué es |
 |---|---|
-| `plugin/hooks/inicio` | Gancho de inicio de sesión |
-| `plugin/hooks/regla.md` | Texto de la regla que se inyecta |
-| `plugin/hooks/refinar` | Gancho de `/parche:refinar` (UserPromptExpansion); la lógica está en `plugin/scripts/refinar.py` |
-| `plugin/hooks/verificar` | Gancho de Stop del loop de verificación; la lógica está en `plugin/scripts/verificar.py` |
+| `plugin/hooks/hooks.json` | Declara los 3 ganchos: cada uno corre `python3` con su script |
+| `plugin/hooks/regla.md` | Texto de la regla que se inyecta al iniciar |
+| `plugin/scripts/inicio.py` | Gancho de inicio de sesión (SessionStart) |
+| `plugin/scripts/refinar.py` | Gancho de `/parche:refinar` (UserPromptExpansion) |
+| `plugin/scripts/verificar.py` | Gancho de Stop del loop de verificación |
+| `plugin/scripts/comun.py` | Piezas comunes de los ganchos |
 | `plugin/commands/refinar.md` | Registra el comando; su texto solo aparece si el gancho falla |
 | `plugin/prompts/refinar.md` | Instrucciones y plantilla del modelo de `/parche:refinar` |
 | `plugin/scripts/memoria-repo` | Convierte la ruta de un repo, o la URL de su remoto, en su carpeta de memoria |
 | `plugin/skills/memoria-repos/SKILL.md` | Flujo completo: qué va en cada memoria y cómo se guarda |
-| `tests/` | Pruebas: `tests/correr` (ninguna llama al modelo de verdad) |
+| `tests/` | Pruebas: `tests/correr`. Ninguna llama al modelo de verdad: usan el `claude` falso de `tests/falso/` |
 | `PROBAR.md` | Guía para probarlo en otro computador |
 | `assets/parche-banner.jpg`, `plugin/.claude-plugin/icon.png` | Banner del README y vista previa del repo; ícono del plugin |
 
@@ -100,6 +119,6 @@ Para que cualquier sesión sepa dónde está la fuente, quien mantiene el plugin
 
 ## Límites
 
-- Los ganchos son scripts de bash: funcionan en macOS y Linux. Windows necesita Git Bash y aún no se ha probado.
-- `/parche:refinar` y la verificación al terminar necesitan `python3`.
+- Los ganchos son scripts de Python y necesitan `python3` en el PATH. Se probó en macOS. En Windows el comando suele llamarse `python`, así que no funciona tal cual y aún no se ha probado.
+- `scripts/memoria-repo` es un script de bash.
 - Leer y guardar depende de que la sesión siga la regla; no hay nada que lo fuerce.

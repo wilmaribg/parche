@@ -11,11 +11,8 @@ Variables:
                         el siguiente
   REFINAR_TIMEOUT       segundos máximos por llamada al modelo (por defecto 60)
   REFINAR_PORTAPAPELES  comando de shell que recibe el texto por stdin (vacío: no copiar)
-  REFINAR_MOCK_OUTPUT   respuesta simulada del modelo, para pruebas; varias respuestas
-                        seguidas se separan con una línea ---REFINAR-SIGUIENTE---
-  REFINAR_MOCK_DELAY, REFINAR_MOCK_EXIT, REFINAR_MOCK_LOG   ajustes del modelo simulado
-  REFINAR_MOCK_FALLAN   modelos (separados por coma) que el modelo simulado rechaza
-                        como si se les hubiera acabado el cupo
+
+Las pruebas no llaman al modelo: ponen un `claude` falso primero en el PATH.
 """
 import json
 import os
@@ -35,30 +32,10 @@ from comun import anidada, leer_entrada, mensajes, recortar, responder  # noqa: 
 
 INSTRUCCIONES = os.path.join(RAIZ, "prompts", "refinar.md")
 MEMORIA_REPO = os.path.join(AQUI, "memoria-repo")
-SEPARADOR_MOCK = "\n---REFINAR-SIGUIENTE---\n"
 PRESUPUESTO = 85  # segundos; el gancho tiene 90
 MODELOS = "fable,opus"  # el más capaz primero; si falla, el siguiente
 USO = ("Uso: /parche:refinar <tarea escrita como salga>\n"
        "Ejemplo: /parche:refinar que el login no se caiga si el correo trae espacios")
-
-# Lo que corre en lugar de `claude -p` cuando hay modelo simulado. Pasa por el mismo
-# subprocess y el mismo límite de tiempo que la llamada real.
-_MOCK = r"""
-import os, sys, time
-entrada = sys.stdin.read()
-modelo = os.environ.get("REFINAR_MOCK_MODELO", "")
-registro = os.environ.get("REFINAR_MOCK_LOG")
-if registro:
-    with open(registro, "a", encoding="utf-8") as f:
-        f.write("=== llamada nested=%s\nmodelo=%s\n%s\n" % (os.environ.get("REFINAR_NESTED", ""), modelo, entrada))
-if modelo in (os.environ.get("REFINAR_MOCK_FALLAN") or "").split(","):
-    sys.stdout.write("You've hit your %s limit · resets Dec 21 at 12pm. Switch to another model.\n" % modelo)
-    sys.exit(1)
-time.sleep(float(os.environ.get("REFINAR_MOCK_DELAY") or 0))
-sys.stdout.write(os.environ.get("REFINAR_MOCK_SALIDA", ""))
-sys.exit(int(os.environ.get("REFINAR_MOCK_EXIT") or 0))
-"""
-
 
 class Falla(Exception):
     pass
@@ -208,20 +185,15 @@ def _primera_frase(texto):
     return recortar(linea.split(". ")[0].rstrip("."), 200)
 
 
-def llamar_modelo(insumo, sistema, limite, modelo, salida_simulada=None):
+def llamar_modelo(insumo, sistema, limite, modelo):
     env = dict(os.environ, REFINAR_NESTED="1")
-    if salida_simulada is not None:
-        cmd = [sys.executable, "-c", _MOCK]
-        env["REFINAR_MOCK_SALIDA"] = salida_simulada
-        env["REFINAR_MOCK_MODELO"] = modelo
-    else:
-        claude = shutil.which("claude")
-        if not claude:
-            raise Falla("no se encontró el comando `claude`")
-        cmd = [claude, "-p", "--model", modelo,
-               "--tools", "", "--output-format", "text", "--no-session-persistence",
-               "--setting-sources", "", "--strict-mcp-config", "--disable-slash-commands",
-               "--system-prompt", sistema]
+    claude = shutil.which("claude")
+    if not claude:
+        raise Falla("no se encontró el comando `claude`")
+    cmd = [claude, "-p", "--model", modelo,
+           "--tools", "", "--output-format", "text", "--no-session-persistence",
+           "--setting-sources", "", "--strict-mcp-config", "--disable-slash-commands",
+           "--system-prompt", sistema]
     vacia = tempfile.mkdtemp(prefix="refinar-")
     try:
         proc = subprocess.Popen(cmd, cwd=vacia, env=env, stdin=subprocess.PIPE,
@@ -249,7 +221,7 @@ def llamar_modelo(insumo, sistema, limite, modelo, salida_simulada=None):
     return out
 
 
-def llamar_con_respaldo(insumo, sistema, lista, limite, inicio, salida_simulada=None):
+def llamar_con_respaldo(insumo, sistema, lista, limite, inicio):
     """Prueba los modelos en orden hasta que uno responda: (modelo, salida, fallas)."""
     fallas = []
     for i, modelo in enumerate(lista):
@@ -258,7 +230,7 @@ def llamar_con_respaldo(insumo, sistema, lista, limite, inicio, salida_simulada=
             fallas.append(f"{modelo}: no quedó tiempo para probarlo")
             break
         try:
-            salida = llamar_modelo(insumo, sistema, min(limite, restante), modelo, salida_simulada)
+            salida = llamar_modelo(insumo, sistema, min(limite, restante), modelo)
             return modelo, salida, fallas
         except Falla as e:
             fallas.append(f"{modelo}: {e}")
@@ -363,17 +335,11 @@ def main():
         bloquear(f"El refinador falló: no se pudo leer {INSTRUCCIONES}.")
     insumo = armar_insumo(tarea, cwd, entrada.get("transcript_path"))
 
-    simuladas = os.environ.get("REFINAR_MOCK_OUTPUT")
-    simuladas = simuladas.split(SEPARADOR_MOCK) if simuladas is not None else None
-
-    def simulada(n):
-        return None if simuladas is None else simuladas[min(n, len(simuladas) - 1)]
-
     limite = float(os.environ.get("REFINAR_TIMEOUT") or 60)
     inicio = time.monotonic()
     lista = modelos()
     try:
-        usado, salida, fallas = llamar_con_respaldo(insumo, sistema, lista, limite, inicio, simulada(0))
+        usado, salida, fallas = llamar_con_respaldo(insumo, sistema, lista, limite, inicio)
         salida = limpiar_salida(salida)
     except Falla as e:
         bloquear(f"El refinador falló ({e}). La tarea no se envió; vuelve a intentarlo.")
@@ -388,7 +354,7 @@ def main():
             try:
                 # La corrección la hace el modelo que respondió, sin volver a los que fallaron.
                 _, segunda, _ = llamar_con_respaldo(correccion, sistema, lista[lista.index(usado):],
-                                                    limite, inicio, simulada(1))
+                                                    limite, inicio)
                 segunda = limpiar_salida(segunda)
                 salida, faltan = segunda, validar(segunda)
             except Falla:

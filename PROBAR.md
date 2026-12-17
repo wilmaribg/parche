@@ -76,7 +76,7 @@ Ninguna llama al modelo. **Esperado:** termina con `OK` y `humo /refinar: ok`.
 |---|---|
 | `/parche:refinar` responde «el refinador falló, revisa el hook» | El gancho no corrió: Claude Code sin `UserPromptExpansion` (actualízalo), o una sesión abierta antes de instalar. |
 | «El refinador falló (fable: …; opus: …)» | Ninguno de los dos modelos respondió; entre paréntesis va el motivo de cada uno. Si fue por tiempo, da más con `REFINAR_TIMEOUT=80`. Para usar otro modelo: `REFINAR_MODELO=sonnet claude`. |
-| «/refinar necesita python3» | Instala `python3`. |
+| Un error de gancho que dice que no encuentra `python3` | Instala `python3`: los tres ganchos lo usan. |
 | En Linux no copia al portapapeles | Instala `wl-clipboard` o `xclip`. El prompt igual se muestra. |
 | El loop de verificación no actúa | El mensaje tiene que empezar con `## Tarea`, y la línea `Verificación:` tiene que ir sin sangría y con el comando entre backticks. |
 | Quieres ver qué hizo el loop | `~/.claude/plugins/data/parche-parche/verificacion/<id-de-sesión>.json` |

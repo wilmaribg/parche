@@ -8,10 +8,13 @@ import unittest
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PLUGIN = os.path.join(REPO, "plugin")
-HOOK_REFINAR = os.path.join(PLUGIN, "hooks", "refinar")
-HOOK_VERIFICAR = os.path.join(PLUGIN, "hooks", "verificar")
-HOOK_INICIO = os.path.join(PLUGIN, "hooks", "inicio")
+# Los ganchos son los scripts que hooks.json le pasa a python3.
+HOOK_REFINAR = os.path.join(PLUGIN, "scripts", "refinar.py")
+HOOK_VERIFICAR = os.path.join(PLUGIN, "scripts", "verificar.py")
+HOOK_INICIO = os.path.join(PLUGIN, "scripts", "inicio.py")
 MEMORIA_REPO = os.path.join(PLUGIN, "scripts", "memoria-repo")
+# `claude` falso que va primero en el PATH: ninguna prueba llama al modelo de verdad.
+FALSO = os.path.join(os.path.dirname(os.path.abspath(__file__)), "falso")
 
 TAREA_VALIDA = """## Tarea
 Objetivo: que el login acepte correos con espacios al inicio o al final.
@@ -30,7 +33,7 @@ def leer(ruta):
 
 
 class Base(unittest.TestCase):
-    """Cada prueba corre con carpetas propias: memoria, estado y portapapeles falsos."""
+    """Cada prueba corre con carpetas propias: memoria, estado, portapapeles y `claude` falsos."""
 
     def setUp(self):
         self.tmp = tempfile.mkdtemp(prefix="parche-test-")
@@ -46,6 +49,7 @@ class Base(unittest.TestCase):
             "CLAUDE_PLUGIN_DATA": self.datos,
             "REFINAR_PORTAPAPELES": f"cat > '{self.clip}'",
             "REFINAR_MOCK_LOG": self.registro,
+            "PATH": FALSO + os.pathsep + os.environ.get("PATH", ""),
         })
 
     def carpeta(self, nombre):
@@ -64,7 +68,8 @@ class Base(unittest.TestCase):
         e = dict(self.env)
         e.update({k: str(v) for k, v in env.items()})
         datos = entrada if isinstance(entrada, str) else json.dumps(entrada)
-        return subprocess.run([script], input=datos, capture_output=True, text=True, env=e, timeout=120)
+        cmd = ["python3", script] if script.endswith(".py") else [script]  # como en hooks.json
+        return subprocess.run(cmd, input=datos, capture_output=True, text=True, env=e, timeout=120)
 
     def llamadas(self):
         if not os.path.exists(self.registro):

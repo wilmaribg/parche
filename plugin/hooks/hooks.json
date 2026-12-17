@@ -6,8 +6,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/inicio\"",
-            "shell": "bash",
+            "command": "python3",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/inicio.py"],
             "async": false
           }
         ]
@@ -19,8 +19,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/refinar\"",
-            "shell": "bash",
+            "command": "python3",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/refinar.py"],
             "timeout": 90
           }
         ]
@@ -31,8 +31,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/verificar\"",
-            "shell": "bash",
+            "command": "python3",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/verificar.py"],
             "timeout": 600
           }
         ]
