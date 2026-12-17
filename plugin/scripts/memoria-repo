@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# Imprime la carpeta de memoria de un repo git. La llave es la URL del remoto.
+# Uso: memoria-repo [ruta-del-repo]     (por defecto, la carpeta actual)
+#      memoria-repo <url-del-remoto>    (repo que no está en esta máquina, p. ej. en un servidor)
+# Sale con 1 y sin imprimir nada si la ruta no es un repo o no tiene remoto.
+set -u
+
+ruta="${1:-.}"
+base="${MEMORIA_REPOS_DIR:-$HOME/.claude/memoria-repos}"
+
+url=""
+case "$ruta" in
+  *://*|*@*:*) [ -e "$ruta" ] || url="$ruta" ;;   # se pasó la URL del remoto
+esac
+if [ -z "$url" ]; then
+  url="$(git -C "$ruta" remote get-url origin 2>/dev/null || true)"
+fi
+if [ -z "$url" ]; then
+  remoto="$(git -C "$ruta" remote 2>/dev/null | head -n 1)"
+  [ -n "$remoto" ] && url="$(git -C "$ruta" remote get-url "$remoto" 2>/dev/null || true)"
+fi
+if [ -z "$url" ]; then
+  echo "memoria-repo: '$ruta' no es un repo git con remoto" >&2
+  exit 1
+fi
+
+u="${url%/}"
+u="${u%.git}"
+case "$u" in
+  *://*)                      # https://host/org/repo, ssh://git@host:22/org/repo
+    u="${u#*://}"
+    u="${u#*@}"
+    host="${u%%/*}"
+    resto="${u#*/}"
+    host="${host%%:*}"
+    u="$host/$resto"
+    ;;
+  *@*:*)                      # git@host:org/repo
+    u="${u#*@}"
+    u="${u%%:*}/${u#*:}"
+    ;;
+esac
+
+llave="$(printf '%s' "$u" | tr '[:upper:]' '[:lower:]' | sed -e 's/[^a-z0-9._-]/-/g' -e 's/--*/-/g' -e 's/^-//' -e 's/-$//')"
+printf '%s\n' "$base/$llave"

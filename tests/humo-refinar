@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Prueba de humo de /refinar: un JSON de ejemplo por stdin, con modelo simulado.
+# Comprueba que la salida es JSON válido y que `reason` empieza con `## Tarea`.
+set -euo pipefail
+AQUI="$(cd "$(dirname "$0")" && pwd)"
+tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
+
+export REFINAR_MOCK_OUTPUT="$(python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); from ayuda import TAREA_VALIDA; print(TAREA_VALIDA)' "$AQUI")"
+export REFINAR_PORTAPAPELES="cat > '$tmp/portapapeles'"
+export MEMORIA_REPOS_DIR="$tmp/memorias"
+unset REFINAR_NESTED
+
+entrada='{"session_id":"humo","transcript_path":"","cwd":"'"$tmp"'","hook_event_name":"UserPromptExpansion","expansion_type":"slash_command","command_name":"parche:refinar","command_args":"que el login acepte correos con espacios","prompt":"/parche:refinar que el login acepte correos con espacios"}'
+salida="$(printf '%s' "$entrada" | "$AQUI/../plugin/hooks/refinar")"
+
+printf '%s' "$salida" | python3 -c '
+import json, sys
+d = json.load(sys.stdin)
+assert d["decision"] == "block", d
+assert d["reason"].startswith("## Tarea"), d["reason"][:80]
+'
+echo "humo /refinar: ok"

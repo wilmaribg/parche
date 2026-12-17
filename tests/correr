@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Corre todas las pruebas del plugin. Ninguna llama al modelo de verdad.
+set -euo pipefail
+cd "$(dirname "$0")"
+python3 -m unittest discover -s . -p 'test_*.py' "$@"
+./humo-refinar

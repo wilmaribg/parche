@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Gancho de Stop: obliga a cumplir el loop de verificación de una tarea `## Tarea`.
+# La lógica está en scripts/verificar.py.
+[ -n "${REFINAR_NESTED:-}" ] && exit 0
+command -v python3 >/dev/null 2>&1 || exit 0
+RAIZ="$(cd "$(dirname "$0")/.." && pwd)"
+exec python3 "$RAIZ/scripts/verificar.py"

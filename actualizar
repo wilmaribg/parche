@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Publica en este Claude los cambios hechos en la fuente del plugin:
+# sube la versión, refresca el marketplace local y actualiza el plugin instalado.
+# Uso: ./actualizar
+set -euo pipefail
+cd "$(dirname "$0")"
+
+version="$(python3 - <<'PY'
+import json
+rutas = ['plugin/.claude-plugin/plugin.json', '.claude-plugin/marketplace.json']
+d = json.load(open(rutas[0]))
+a, b, c = d['version'].split('.')
+nueva = f"{a}.{b}.{int(c) + 1}"
+d['version'] = nueva
+json.dump(d, open(rutas[0], 'w'), ensure_ascii=False, indent=2); open(rutas[0], 'a').write('\n')
+m = json.load(open(rutas[1]))
+m['metadata']['version'] = nueva
+m['plugins'][0]['version'] = nueva
+json.dump(m, open(rutas[1], 'w'), ensure_ascii=False, indent=2); open(rutas[1], 'a').write('\n')
+print(nueva)
+PY
+)"
+
+claude plugin validate . >/dev/null
+claude plugin marketplace update parche
+claude plugin update parche@parche
+echo "parche $version instalado. Aplica a las sesiones nuevas."

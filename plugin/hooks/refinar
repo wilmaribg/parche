@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Gancho de /refinar (UserPromptExpansion). La lógica está en scripts/refinar.py.
+# Bloquea siempre la expansión: la tarea refinada se le muestra al usuario y no entra a la sesión.
+[ -n "${REFINAR_NESTED:-}" ] && exit 0
+RAIZ="$(cd "$(dirname "$0")/.." && pwd)"
+if ! command -v python3 >/dev/null 2>&1; then
+  printf '%s\n' '{"decision":"block","reason":"El refinador falló: /refinar necesita python3 y no está instalado."}'
+  exit 0
+fi
+exec python3 "$RAIZ/scripts/refinar.py"

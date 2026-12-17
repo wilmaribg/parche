@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# Gancho de inicio de sesión: inyecta solo la regla corta. No carga ninguna
+# memoria de repo; cada sesión la busca cuando va a interactuar con ese repo.
+set -uo pipefail
+
+# La sesión la abrió /refinar para llamar al modelo: no se inyecta nada.
+[ -n "${REFINAR_NESTED:-}" ] && exit 0
+
+DIR="$(cd "$(dirname "$0")" && pwd)"
+RAIZ="$(cd "$DIR/.." && pwd)"
+SCRIPT="$RAIZ/scripts/memoria-repo"
+
+# El gancho recibe por la entrada un JSON con el id de la sesión.
+entrada=""
+[ -t 0 ] || entrada="$(cat || true)"
+sesion="$(printf '%s' "$entrada" | sed -n 's/.*"session_id"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1)"
+
+texto="$(cat "$DIR/regla.md")"
+texto="${texto//\{\{SCRIPT\}\}/$SCRIPT}"
+
+if [ -n "$sesion" ]; then
+  texto="$texto"$'\n\n'"Id de esta sesión: \`$sesion\`."
+fi
+
+# Solo en la máquina de quien mantiene el plugin: dónde está la fuente.
+BASE="${MEMORIA_REPOS_DIR:-$HOME/.claude/memoria-repos}"
+if [ -f "$BASE/.fuente" ]; then
+  fuente="$(head -n 1 "$BASE/.fuente")"
+  if [ -d "$fuente" ]; then
+    texto="$texto"$'\n\n'"El usuario es el creador de este plugin. Si pide cambiarlo, la fuente está en \`$fuente\`: se edita ahí (nunca la copia instalada en \`~/.claude/plugins/cache\`) y se publica con \`\"$fuente/actualizar\"\`."
+  fi
+fi
+
+escapar() {
+  local s="$1"
+  s="${s//\\/\\\\}"
+  s="${s//\"/\\\"}"
+  s="${s//$'\n'/\\n}"
+  s="${s//$'\r'/\\r}"
+  s="${s//$'\t'/\\t}"
+  printf '%s' "$s"
+}
+
+printf '{\n  "hookSpecificOutput": {\n    "hookEventName": "SessionStart",\n    "additionalContext": "%s"\n  }\n}\n' "$(escapar "$texto")"
+exit 0
