@@ -5,14 +5,14 @@
   },
   "metadata": {
     "description": "Parche: todas tus sesiones de Claude Code en el mismo parche",
-    "version": "0.1.11"
+    "version": "0.1.12"
   },
   "plugins": [
     {
       "name": "parche",
       "source": "./plugin",
       "description": "Todas tus sesiones en el mismo parche: memoria por repo que comparten todas las sesiones de la máquina, /parche:refinar para convertir tareas a la carrera en prompts verificables y un loop que no deja terminar hasta que la verificación pasa.",
-      "version": "0.1.11"
+      "version": "0.1.12"
     }
   ]
 }
