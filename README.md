@@ -25,7 +25,7 @@ La memoria es local de cada máquina. No se sube al repo ni se comparte entre de
 
 `/parche:refinar <tarea escrita como salga>` convierte la tarea en un prompt con formato fijo (`## Tarea`, Objetivo, Verificación, Loop, Reglas, Al terminar), lo muestra y lo copia al portapapeles. Nada entra al contexto de la sesión: el gancho bloquea el comando y responde con el prompt. Para usarlo, se pega como mensaje nuevo.
 
-- Lo arma Fable (`claude -p --model fable`, sin herramientas: no investiga nada, solo escribe) con la tarea, la memoria del repo (su índice y, si hay, la nota cuyo nombre lleva «verificacion»), los comandos que existen en el repo y los últimos 6 mensajes de la conversación.
+- Lo arma Fable (`claude -p`, sin herramientas: no investiga nada, solo escribe). Si Fable no responde, por ejemplo porque se acabó su cupo, lo arma Opus, y al final del prompt sale «Lo escribió opus» con el motivo. Recibe la tarea, la memoria del repo (su índice y, si hay, la nota cuyo nombre lleva «verificacion»), los comandos que existen en el repo y los últimos 6 mensajes de la conversación.
 - Las instrucciones y la plantilla están en `plugin/prompts/refinar.md`; se cambian ahí, sin tocar código.
 - El formato se valida con código. Si falta algo, se le pide una vez al modelo que lo corrija; si sigue faltando, se muestra igual con un aviso arriba.
 - Si el modelo tarda más de 60 s o falla, el comando se bloquea con el error: la tarea nunca pasa sin refinar.
@@ -43,7 +43,7 @@ Un gancho de Stop toma el último mensaje del usuario que empieza con `## Tarea`
 
 ## Instalar
 
-Requisitos: Claude Code actualizado (se probó en 2.1.332), macOS o Linux con `bash`, `git` y `python3`, y acceso a Fable para `/parche:refinar` (o `REFINAR_MODELO=sonnet`).
+Requisitos: Claude Code actualizado (se probó en 2.1.332), macOS o Linux con `bash`, `git` y `python3`, y acceso a Fable u Opus para `/parche:refinar`.
 
 Desde GitHub:
 
@@ -92,7 +92,7 @@ Para que cualquier sesión sepa dónde está la fuente, quien mantiene el plugin
 ## Ajustes
 
 - `MEMORIA_REPOS_DIR`: cambia la carpeta base (por defecto `~/.claude/memoria-repos`).
-- `REFINAR_MODELO`: modelo de `/parche:refinar` (por defecto `fable`).
+- `REFINAR_MODELO`: modelos de `/parche:refinar`, en orden y separados por coma (por defecto `fable,opus`). Si uno falla, usa el siguiente.
 - `REFINAR_TIMEOUT`: segundos máximos por llamada al modelo (por defecto 60).
 - `REFINAR_PORTAPAPELES`: comando que recibe el prompt por la entrada en lugar de pbcopy, wl-copy, xclip o clip.exe; vacío, no copia.
 - `VERIFICAR_TIMEOUT`: segundos máximos del comando de verificación (por defecto 570; el gancho tiene 600).

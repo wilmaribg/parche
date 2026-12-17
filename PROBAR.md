@@ -6,7 +6,7 @@ Guía para instalarlo desde GitHub y comprobar cada función. Toma unos 15 minut
 
 - **Claude Code actualizado** (`claude update`). Se probó en la versión 2.1.332. `/parche:refinar` usa el gancho `UserPromptExpansion`, que no existe en versiones viejas.
 - **macOS o Linux**, con `bash`, `git` y `python3` (`python3 --version`).
-- **Acceso a Fable** en la cuenta de Claude: `/parche:refinar` lo usa para escribir el prompt. Si no lo tienes, abre Claude con `REFINAR_MODELO=sonnet claude`.
+- **Acceso a Fable u Opus** en la cuenta de Claude: `/parche:refinar` escribe el prompt con Fable y, si Fable no responde (por ejemplo, porque se acabó su cupo), con Opus.
 
 ## 1. Instalar
 
@@ -34,7 +34,7 @@ Las sesiones que ya estaban abiertas no lo cargan: abre una nueva. Para comproba
 ## 3. `/parche:refinar`
 
 1. En una sesión dentro de un repo con tests, escribe `/parche:refinar` y una tarea como te salga. Por ejemplo: `/parche:refinar que el login no se caiga si el correo trae espacios`.
-2. **Esperado:** en unos 10 segundos aparece `UserPromptExpansion operation blocked by hook:` y debajo el prompt, que empieza con `## Tarea`. El mismo prompt queda en el portapapeles.
+2. **Esperado:** en unos 10 segundos aparece `UserPromptExpansion operation blocked by hook:` y debajo el prompt, que empieza con `## Tarea`. El mismo prompt queda en el portapapeles. Si lo escribió Opus, al final sale «(Lo escribió opus. Antes falló fable: …)»; esa nota no se copia.
 3. Pregúntale a Claude «¿qué te acabo de pedir?». **Esperado:** no lo sabe, porque nada entró a la sesión.
 4. Escribe `/parche:refinar` sin tarea. **Esperado:** un mensaje de uso.
 
@@ -75,7 +75,7 @@ Ninguna llama al modelo. **Esperado:** termina con `OK` y `humo /refinar: ok`.
 | Síntoma | Qué revisar |
 |---|---|
 | `/parche:refinar` responde «el refinador falló, revisa el hook» | El gancho no corrió: Claude Code sin `UserPromptExpansion` (actualízalo), o una sesión abierta antes de instalar. |
-| «El refinador falló: el modelo tardó más de 60 s» u otro error del modelo | El acceso a Fable. Prueba con `REFINAR_MODELO=sonnet`, o da más tiempo con `REFINAR_TIMEOUT=80`. |
+| «El refinador falló (fable: …; opus: …)» | Ninguno de los dos modelos respondió; entre paréntesis va el motivo de cada uno. Si fue por tiempo, da más con `REFINAR_TIMEOUT=80`. Para usar otro modelo: `REFINAR_MODELO=sonnet claude`. |
 | «/refinar necesita python3» | Instala `python3`. |
 | En Linux no copia al portapapeles | Instala `wl-clipboard` o `xclip`. El prompt igual se muestra. |
 | El loop de verificación no actúa | El mensaje tiene que empezar con `## Tarea`, y la línea `Verificación:` tiene que ir sin sangría y con el comando entre backticks. |

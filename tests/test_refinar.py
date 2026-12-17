@@ -253,5 +253,61 @@ class Gancho(Base):
         self.assertNotIn("tests/test_algo.py", insumo)
 
 
+class RespaldoDeModelo(Base):
+    """Si Fable no responde (por ejemplo, se acabó su cupo), escribe el siguiente modelo."""
+
+    def entrada(self):
+        return {"command_args": "arreglar el login con espacios", "cwd": self.carpeta("proyecto"),
+                "session_id": "s1", "transcript_path": ""}
+
+    def modelos_llamados(self):
+        return [l.split("\n")[1] for l in self.llamadas()]
+
+    def test_por_defecto_usa_fable_y_nada_mas(self):
+        r = self.correr(HOOK_REFINAR, self.entrada(), REFINAR_MOCK_OUTPUT=TAREA_VALIDA)
+        self.assertEqual(salida_json(self, r)["reason"], TAREA_VALIDA)
+        self.assertEqual(self.modelos_llamados(), ["modelo=fable"])
+
+    def test_sin_cupo_de_fable_lo_escribe_opus(self):
+        r = self.correr(HOOK_REFINAR, self.entrada(), REFINAR_MOCK_OUTPUT=TAREA_VALIDA,
+                        REFINAR_MOCK_FALLAN="fable")
+        salida = salida_json(self, r)
+        self.assertEqual(self.modelos_llamados(), ["modelo=fable", "modelo=opus"])
+        self.assertTrue(salida["reason"].startswith(TAREA_VALIDA), salida["reason"])
+        self.assertIn("Lo escribió opus", salida["reason"])
+        self.assertIn("hit your fable limit", salida["reason"])
+        self.assertEqual(leer(self.clip), TAREA_VALIDA)
+
+    def test_la_correccion_la_hace_el_modelo_que_respondio(self):
+        sin_verificacion = "\n".join(l for l in TAREA_VALIDA.splitlines()
+                                     if not l.startswith("Verificación"))
+        r = self.correr(HOOK_REFINAR, self.entrada(), REFINAR_MOCK_FALLAN="fable",
+                        REFINAR_MOCK_OUTPUT=sin_verificacion + SIGUIENTE + TAREA_VALIDA)
+        salida = salida_json(self, r)
+        self.assertEqual(self.modelos_llamados(), ["modelo=fable", "modelo=opus", "modelo=opus"])
+        self.assertTrue(salida["reason"].startswith(TAREA_VALIDA), salida["reason"])
+
+    def test_si_todos_fallan_dice_por_que(self):
+        r = self.correr(HOOK_REFINAR, self.entrada(), REFINAR_MOCK_OUTPUT=TAREA_VALIDA,
+                        REFINAR_MOCK_FALLAN="fable,opus")
+        salida = salida_json(self, r)
+        self.assertTrue(salida["reason"].startswith("El refinador falló"), salida["reason"])
+        self.assertIn("fable: You've hit your fable limit", salida["reason"])
+        self.assertIn("opus: You've hit your opus limit", salida["reason"])
+        self.assertFalse(os.path.exists(self.clip))
+
+    def test_refinar_modelo_cambia_la_lista(self):
+        r = self.correr(HOOK_REFINAR, self.entrada(), REFINAR_MOCK_OUTPUT=TAREA_VALIDA,
+                        REFINAR_MOCK_FALLAN="sonnet", REFINAR_MODELO="sonnet, haiku")
+        self.assertIn("Lo escribió haiku", salida_json(self, r)["reason"])
+        self.assertEqual(self.modelos_llamados(), ["modelo=sonnet", "modelo=haiku"])
+
+    def test_un_solo_modelo_no_tiene_respaldo(self):
+        r = self.correr(HOOK_REFINAR, self.entrada(), REFINAR_MOCK_OUTPUT=TAREA_VALIDA,
+                        REFINAR_MOCK_FALLAN="sonnet", REFINAR_MODELO="sonnet")
+        self.assertIn("El refinador falló", salida_json(self, r)["reason"])
+        self.assertEqual(self.modelos_llamados(), ["modelo=sonnet"])
+
+
 if __name__ == "__main__":
     unittest.main()
