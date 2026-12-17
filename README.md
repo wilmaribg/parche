@@ -1,3 +1,5 @@
+![Agentes de IA en el mismo parche, en la esquina de un estanco](assets/parche-banner.jpg)
+
 # Parche
 
 *Todas tus sesiones en el mismo parche.*
@@ -73,6 +75,7 @@ Las sesiones que ya estaban abiertas no lo cargan; aplica a las nuevas. Para act
 | `plugin/skills/memoria-repos/SKILL.md` | Flujo completo: qué va en cada memoria y cómo se guarda |
 | `tests/` | Pruebas: `tests/correr` (ninguna llama al modelo de verdad) |
 | `PROBAR.md` | Guía para probarlo en otro computador |
+| `assets/parche-banner.jpg`, `plugin/.claude-plugin/icon.png` | Banner del README y vista previa del repo; ícono del plugin |
 
 ## Mantenerlo
 
