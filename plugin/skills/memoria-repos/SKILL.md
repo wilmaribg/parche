@@ -19,7 +19,7 @@ memoria-repo /ruta/al/repo
 - Si imprime una carpeta y tiene `MEMORY.md`: leer ese índice y abrir solo los archivos que tengan que ver con la tarea.
 - Si la carpeta no existe: el repo aún no tiene memoria. Se crea al guardar el primer dato.
 - Si falla: no es un repo o no tiene remoto. Solo aplica la memoria de la carpeta.
-- Si el repo no está en esta máquina (por ejemplo, se trabaja por ssh en un servidor), pasar la URL de su remoto en vez de la ruta: `memoria-repo "$(ssh servidor 'git -C /ruta/al/repo remote get-url origin')"`. El script deja fuera de la llave el usuario o token que traiga la URL; la URL no se imprime.
+- Si el repo no está en esta máquina (por ejemplo, se trabaja por ssh en un servidor), pasar la URL de su remoto en vez de la ruta, como la muestra `git remote get-url origin` en ese servidor: `memoria-repo https://github.com/acme/tienda-front.git`.
 
 Se hace una vez por repo y por sesión. La llave nunca se arma a mano: siempre con el script, para que todas las sesiones lleguen a la misma carpeta.
 
